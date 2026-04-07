@@ -2,7 +2,7 @@
 
 An interactive, connectome-driven simulation of *Caenorhabditis elegans* locomotion — emergent worm behaviour arising from a simplified but biologically-grounded neural circuit, rendered in real-time on an HTML5 canvas.
 
-**[Live demo →](./ehe.html)**
+**[Live demo →](https://dmrakyz.github.io/Caenorhabditis-elegans/)**
 
 -----
 
