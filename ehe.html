@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>C. elegans — Neural Simulation</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#080e08;color:#b8d4b0;font-family:'Courier New',monospace;overflow:hidden;height:100dvh;width:100vw;touch-action:none;user-select:none;}
+#c{display:block;position:absolute;top:0;left:0;}
+#ui{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px;gap:8px;}
+.panel{background:rgba(4,14,4,0.82);border:1px solid #1e4d1e;border-radius:9px;padding:8px 11px;backdrop-filter:blur(6px);pointer-events:all;}
+.panel h3{color:#52a852;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px;}
+#top{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;}
+#title{flex:1;min-width:160px;}
+#title h1{font-size:clamp(11px,2.8vw,15px);color:#7dc87d;font-style:italic;letter-spacing:.5px;}
+#title p{font-size:clamp(8px,1.7vw,10px);color:#4a8a4a;margin-top:2px;}
+#neural-panel{min-width:148px;}
+.nrow{display:flex;align-items:center;gap:6px;margin:2px 0;}
+.ndot{width:7px;height:7px;border-radius:50%;flex-shrink:0;transition:box-shadow .1s;}
+.nlbl{font-size:clamp(8px,1.6vw,10px);color:#8ab88a;}
+.nbar{flex:1;height:3px;background:#112211;border-radius:2px;overflow:hidden;}
+.nfill{height:100%;border-radius:2px;transition:width .08s;}
+#stats-panel{min-width:130px;}
+.srow{display:flex;justify-content:space-between;gap:6px;margin:1px 0;font-size:clamp(8px,1.6vw,10px);}
+.slbl{color:#4a8a4a;}.sval{color:#d4ecd4;font-weight:bold;}
+#bottom{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;}
+#ctrl-panel{flex:1;min-width:200px;}
+.crow{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:clamp(8px,1.6vw,10px);}
+.clbl{color:#4a8a4a;min-width:68px;}
+input[type=range]{-webkit-appearance:none;height:4px;border-radius:2px;background:#122012;outline:none;flex:1;min-width:60px;max-width:100px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#52a852;cursor:pointer;}
+.vdisp{color:#d4ecd4;min-width:28px;font-weight:bold;font-size:clamp(8px,1.6vw,10px);}
+#btnrow{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;}
+button{background:rgba(20,60,20,0.6);border:1px solid #2d6b2d;color:#8ab88a;border-radius:6px;padding:5px 9px;font-family:'Courier New',monospace;font-size:clamp(8px,1.7vw,10px);cursor:pointer;transition:all .15s;touch-action:manipulation;}
+button:hover,button:active{background:rgba(50,110,50,0.7);color:#d4ecd4;}
+button.hi{background:rgba(70,140,70,0.4);border-color:#6ab86a;color:#d4ecd4;}
+#beh-panel{min-width:130px;}
+#beh-name{font-size:clamp(10px,2.2vw,13px);color:#d4ecd4;font-weight:bold;}
+#beh-src{font-size:clamp(8px,1.6vw,9px);color:#6ab86a;margin-top:2px;max-width:160px;line-height:1.4;}
+#copy-btn{position:absolute;top:10px;right:10px;z-index:100;pointer-events:all;background:rgba(10,30,10,0.9);border:1px solid #3a7a3a;color:#7dc87d;border-radius:7px;padding:6px 12px;font-family:'Courier New',monospace;font-size:10px;cursor:pointer;letter-spacing:.5px;transition:all .2s;}
+#copy-btn:hover{background:rgba(40,100,40,0.9);color:#d4ecd4;}
+#copy-btn.copied{border-color:#8fd88f;color:#8fd88f;background:rgba(20,70,20,0.9);}
+#hint{position:absolute;bottom:48%;left:50%;transform:translateX(-50%);color:rgba(80,160,80,0.35);font-size:10px;letter-spacing:2px;pointer-events:none;transition:opacity 1.5s;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<button id="copy-btn">⎘ Copy HTML</button>
+
+<div id="ui">
+  <div id="top">
+    <div class="panel" id="title">
+      <h1>Caenorhabditis elegans</h1>
+      <p>connectome-driven · emergent locomotion</p>
+    </div>
+    <div class="panel" id="neural-panel">
+      <h3>⬡ Neural Circuit</h3>
+      <div class="nrow"><div class="ndot" id="d-asel" style="background:#f5d020"></div><span class="nlbl">ASEL</span><div class="nbar"><div class="nfill" id="f-asel" style="background:#f5d020"></div></div></div>
+      <div class="nrow"><div class="ndot" id="d-aser" style="background:#e040fb"></div><span class="nlbl">ASER</span><div class="nbar"><div class="nfill" id="f-aser" style="background:#e040fb"></div></div></div>
+      <div class="nrow"><div class="ndot" id="d-aiy" style="background:#40c4ff"></div><span class="nlbl">AIY</span><div class="nbar"><div class="nfill" id="f-aiy" style="background:#40c4ff"></div></div></div>
+      <div class="nrow"><div class="ndot" id="d-aiz" style="background:#ff6e40"></div><span class="nlbl">AIZ</span><div class="nbar"><div class="nfill" id="f-aiz" style="background:#ff6e40"></div></div></div>
+      <div class="nrow"><div class="ndot" id="d-avb" style="background:#69f0ae"></div><span class="nlbl">AVB fwd</span><div class="nbar"><div class="nfill" id="f-avb" style="background:#69f0ae"></div></div></div>
+      <div class="nrow"><div class="ndot" id="d-ava" style="background:#ff5252"></div><span class="nlbl">AVA rev</span><div class="nbar"><div class="nfill" id="f-ava" style="background:#ff5252"></div></div></div>
+      <div class="nrow"><div class="ndot" id="d-smb" style="background:#ffd740"></div><span class="nlbl">SMB turn</span><div class="nbar"><div class="nfill" id="f-smb" style="background:#ffd740"></div></div></div>
+    </div>
+    <div class="panel" id="stats-panel">
+      <h3>⬡ Metrics</h3>
+      <div class="srow"><span class="slbl">t</span><span class="sval" id="s-time">0s</span></div>
+      <div class="srow"><span class="slbl">speed</span><span class="sval" id="s-spd">0µm/s</span></div>
+      <div class="srow"><span class="slbl">freq</span><span class="sval" id="s-frq">0Hz</span></div>
+      <div class="srow"><span class="slbl">curv</span><span class="sval" id="s-crv">0°</span></div>
+      <div class="srow"><span class="slbl">dx</span><span class="sval" id="s-dx">0µm</span></div>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <div class="panel" id="ctrl-panel">
+      <div id="btnrow">
+        <button id="btn-pause">⏸ Pause</button>
+        <button id="btn-food">🍀 Food</button>
+        <button id="btn-reset">↺ Reset</button>
+        <button id="btn-noise">⚡ Noise</button>
+      </div>
+      <div class="crow"><span class="clbl">Timescale</span><input type="range" id="sl-ts" min="0.05" max="4" step="0.05" value="1"><span class="vdisp" id="l-ts">1.0×</span></div>
+      <div class="crow"><span class="clbl">Viscosity</span><input type="range" id="sl-vi" min="0.01" max="1" step="0.01" value="0.3"><span class="vdisp" id="l-vi">0.3</span></div>
+      <div class="crow"><span class="clbl">Chem conc.</span><input type="range" id="sl-cc" min="0" max="2" step="0.05" value="1"><span class="vdisp" id="l-cc">1.0</span></div>
+      <div class="crow"><span class="clbl">Prop. fdbk</span><input type="range" id="sl-pf" min="0" max="2" step="0.05" value="1"><span class="vdisp" id="l-pf">1.0</span></div>
+    </div>
+    <div class="panel" id="beh-panel">
+      <h3>⬡ Emergent State</h3>
+      <div id="beh-name">—</div>
+      <div id="beh-src">Initialising neural circuit…</div>
+    </div>
+  </div>
+</div>
+
+<div id="hint">TAP = FOOD · HOLD = PROD</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+const N_SEG = 48;
+const N_MUS = 92;
+let WL   = 300;
+let SEG_LEN = WL / N_SEG;
+
+let timescale = 1.0;
+let viscosity = 0.3;
+let chemConc  = 1.0;
+let propFdbk  = 1.0;
+let paused    = false;
+let addNoise  = false;
+
+let simTime   = 0;
+let origin    = { x: 0, y: 0 };
+
+const TAU = {
+  ASEL: 0.08, ASER: 0.08,
+  AWC:  0.10,
+  AIY:  0.15, AIZ:  0.15,
+  RIA:  0.12,
+  AVB:  0.20, AVA:  0.20,
+  AIB:  0.15,
+  SMB:  0.10, RMD:  0.10,
+};
+
+let nn = {
+  ASEL: 0.5, ASER: 0.5,
+  AWC_L: 0.3, AWC_R: 0.3,
+  AIY: 0.5, AIZ: 0.3,
+  RIA_D: 0.4, RIA_V: 0.4,
+  AVB: 0.6, AVA: 0.3,
+  AIB: 0.35,
+  SMB_D: 0.3, SMB_V: 0.3,
+  RMD_D: 0.3, RMD_V: 0.3,
+};
+
+let DB = new Float32Array(N_SEG).fill(0.3);
+let VB = new Float32Array(N_SEG).fill(0.3);
+let DA = new Float32Array(N_SEG).fill(0.2);
+let VA = new Float32Array(N_SEG).fill(0.2);
+
+let SR_D = new Float32Array(N_SEG).fill(0);
+let SR_V = new Float32Array(N_SEG).fill(0);
+
+let MUS_D = new Float32Array(N_MUS).fill(0);
+let MUS_V = new Float32Array(N_MUS).fill(0);
+
+let seg = [];
+let segAngle = new Float32Array(N_SEG);
+
+let kappa = new Float32Array(N_MUS).fill(0);
+
+let foods = [];
+let chemField = { x: 0, y: 0, conc: 0 };
+
+let particles = [];
+
+let trail = [];
+const MAX_TRAIL = 180;
+
+function sig(x, gain=4) {
+  return 1 / (1 + Math.exp(-gain * (x - 0.5)));
+}
+function sigRaw(x) {
+  return 1 / (1 + Math.exp(-x));
+}
+function tanh01(x) {
+  const t = Math.tanh(x);
+  return (t + 1) / 2;
+}
+function clamp(v, lo=0, hi=1){ return Math.max(lo, Math.min(hi, v)); }
+
+function resize() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+  WL = Math.min(canvas.width, canvas.height) * 0.42;
+  SEG_LEN = WL / N_SEG;
+  initWorm();
+}
+
+function initWorm() {
+  seg = [];
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  for (let i = 0; i < N_SEG; i++) {
+    seg.push({ x: cx + (i - N_SEG/2) * SEG_LEN, y: cy });
+  }
+  segAngle.fill(0);
+  kappa.fill(0);
+  MUS_D.fill(0.15); MUS_V.fill(0.15);
+  DB.fill(0.3); VB.fill(0.3);
+  DA.fill(0.2); VA.fill(0.2);
+  trail = [];
+  simTime = 0;
+  origin = { x: seg[0].x, y: seg[0].y };
+  nn.AVB = 0.65; nn.AVA = 0.25;
+  nn.AIY = 0.5;  nn.AIZ = 0.3;
+}
+
+function updateChemSensing() {
+  const hx = seg[0].x, hy = seg[0].y;
+
+  let totalConc = 0;
+  for (const f of foods) {
+    const d = Math.hypot(f.x - hx, f.y - hy);
+    const sigma = f.r * 1.8;
+    totalConc += f.strength * Math.exp(-(d*d)/(2*sigma*sigma));
+  }
+  totalConc = clamp(totalConc * chemConc, 0, 1);
+
+  const prevConc = chemField.conc;
+  const dConc = totalConc - prevConc;
+
+  const targetASEL = clamp(0.2 + totalConc * 0.6 + dConc * 5, 0, 1);
+  const targetASER = clamp(0.25 + (1 - totalConc) * 0.35 - dConc * 3, 0, 1);
+
+  nn.ASEL += (targetASEL - nn.ASEL) / (TAU.ASEL / 0.016 + 1);
+  nn.ASER += (targetASER - nn.ASER) / (TAU.ASER / 0.016 + 1);
+
+  chemField.conc = totalConc;
+
+  const awcTarget = clamp(totalConc * 0.7, 0, 1);
+  nn.AWC_L += (awcTarget - nn.AWC_L) / 8;
+  nn.AWC_R += (awcTarget * 0.9 - nn.AWC_R) / 8;
+}
+
+function updateNeuralNetwork(dt) {
+  const {ASEL,ASER,AWC_L,AWC_R,AIY,AIZ,RIA_D,RIA_V,
+         AVB,AVA,AIB,SMB_D,SMB_V,RMD_D,RMD_V} = nn;
+
+  const nz = addNoise ? (Math.random()-0.5)*0.04 : 0;
+
+  const dAIY = (0.3 + ASEL*0.5 + AWC_L*0.3 - AIZ*0.4 - 0.15 + nz - AIY) / (TAU.AIY/dt);
+  nn.AIY = clamp(AIY + dAIY * dt * 10);
+
+  const dAIZ = (0.2 + ASER*0.55 - AWC_R*0.25 - AIY*0.3 + nz - AIZ) / (TAU.AIZ/dt);
+  nn.AIZ = clamp(AIZ + dAIZ * dt * 10);
+
+  const dAIB = (0.15 + ASER*0.3 - AWC_L*0.4 + nz - AIB) / (TAU.AIB/dt);
+  nn.AIB = clamp(AIB + dAIB * dt * 10);
+
+  const dRIAD = (0.3 + AIY*0.4 - AIZ*0.2 - RIA_D) / 5;
+  const dRIAV = (0.3 + AIZ*0.4 - AIY*0.2 - RIA_V) / 5;
+  nn.RIA_D = clamp(RIA_D + dRIAD * dt * 10);
+  nn.RIA_V = clamp(RIA_V + dRIAV * dt * 10);
+
+  const avgConc = chemField.conc;
+  const dAVB = (0.4 + AIY*0.5 + avgConc*0.2 - AVA*0.7 - AIB*0.2 + nz - AVB) / (TAU.AVB/dt);
+  nn.AVB = clamp(AVB + dAVB * dt * 8);
+
+  const dAVA = (0.15 + AIZ*0.55 + AIB*0.35 - AVB*0.7 + nz - AVA) / (TAU.AVA/dt);
+  nn.AVA = clamp(AVA + dAVA * dt * 8);
+
+  const dSMBD = (0.2 + RIA_D*0.5 - SMB_D) / 4;
+  const dSMBV = (0.2 + RIA_V*0.5 - SMB_V) / 4;
+  nn.SMB_D = clamp(SMB_D + dSMBD * dt * 10);
+  nn.SMB_V = clamp(SMB_V + dSMBV * dt * 10);
+
+  const headGrad = getHeadGradient();
+  nn.RMD_D = clamp(0.3 + headGrad.d * 0.5);
+  nn.RMD_V = clamp(0.3 + headGrad.v * 0.5);
+}
+
+function getHeadGradient() {
+  if (foods.length === 0) return { d: 0, v: 0 };
+  const hx = seg[0].x, hy = seg[0].y;
+  const hdx = seg[0].x - seg[1].x, hdy = seg[0].y - seg[1].y;
+  const hlen = Math.hypot(hdx, hdy) || 1;
+  const hn = { x: -hdy/hlen, y: hdx/hlen };
+
+  let gD = 0, gV = 0;
+  for (const f of foods) {
+    const fx = f.x - hx, fy = f.y - hy;
+    const d = Math.hypot(fx, fy);
+    if (d < 1e-3) continue;
+    const sigma = f.r * 2;
+    const strength = f.strength * Math.exp(-(d*d)/(2*sigma*sigma)) / (d + 1) * 30;
+    const dot = (fx * hn.x + fy * hn.y) / d;
+    if (dot > 0) gD += strength * dot;
+    else         gV -= strength * dot;
+  }
+  return { d: clamp(gD, 0, 1), v: clamp(gV, 0, 1) };
+}
+
+function updateMotorNeurons(dt) {
+  const avb = nn.AVB;
+  const ava = nn.AVA;
+  const fwd = sig(avb - ava, 6);
+  const rev = 1 - fwd;
+
+  for (let i = 0; i < N_SEG; i++) {
+    const ahead = Math.min(i + 3, N_SEG - 1);
+    const srD = SR_D[ahead];
+    const srV = SR_V[ahead];
+
+    const dbTarget = clamp(
+      avb * 0.5
+      + srV * 1.2 * propFdbk
+      - VB[i] * 0.6
+      - DA[i] * ava * 0.5
+      + (Math.random()-0.5)*0.03
+    );
+    DB[i] += (dbTarget - DB[i]) * dt * 18;
+    DB[i] = clamp(DB[i]);
+
+    const vbTarget = clamp(
+      avb * 0.5
+      + srD * 1.2 * propFdbk
+      - DB[i] * 0.6
+      - VA[i] * ava * 0.5
+      + (Math.random()-0.5)*0.03
+    );
+    VB[i] += (vbTarget - VB[i]) * dt * 18;
+    VB[i] = clamp(VB[i]);
+
+    const behind = Math.max(i - 3, 0);
+    const daSR = SR_V[behind];
+    const daTarget = clamp(ava * 0.5 + daSR * 1.0 * propFdbk - VA[i]*0.5 - DB[i]*ava*0.4);
+    DA[i] += (daTarget - DA[i]) * dt * 18;
+    DA[i] = clamp(DA[i]);
+
+    const vaSR = SR_D[behind];
+    const vaTarget = clamp(ava * 0.5 + vaSR * 1.0 * propFdbk - DA[i]*0.5 - VB[i]*ava*0.4);
+    VA[i] += (vaTarget - VA[i]) * dt * 18;
+    VA[i] = clamp(VA[i]);
+  }
+
+  const smbBias = (nn.SMB_D - nn.SMB_V) * 0.7 + (nn.RMD_D - nn.RMD_V) * 0.5;
+  DB[0] += smbBias * 0.5;
+  VB[0] -= smbBias * 0.5;
+  DB[0] = clamp(DB[0]);
+  VB[0] = clamp(VB[0]);
+
+  for (let j = 0; j < N_MUS; j++) {
+    const i = j;
+    const muscD = (DB[i] * 0.6 + DA[i] * 0.4);
+    const muscV = (VB[i] * 0.6 + VA[i] * 0.4);
+    MUS_D[j] += (muscD - MUS_D[j]) * dt * 12;
+    MUS_V[j] += (muscV - MUS_V[j]) * dt * 12;
+    MUS_D[j] = clamp(MUS_D[j]);
+    MUS_V[j] = clamp(MUS_V[j]);
+  }
+}
+
+function updateBody(dt) {
+  const maxKappa = 0.55;
+
+  for (let j = 0; j < N_MUS; j++) {
+    const diff = MUS_D[j] - MUS_V[j];
+    kappa[j] += (diff * maxKappa - kappa[j]) * dt * 10 * (1 - viscosity * 0.8);
+  }
+
+  for (let i = 0; i < N_SEG; i++) {
+    const k = i < N_MUS ? kappa[i] : 0;
+    SR_D[i] = clamp(k * 0.9, 0, 1);
+    SR_V[i] = clamp(-k * 0.9, 0, 1);
+  }
+
+  const fwdDrive = clamp(nn.AVB - nn.AVA + 0.5, 0, 1);
+  const speed = (fwdDrive - 0.5) * 2;
+  const speedPx = speed * WL * 0.24 * dt;
+
+  let headAng = Math.atan2(seg[0].y - seg[1].y, seg[0].x - seg[1].x);
+
+  seg[0].x += Math.cos(headAng) * speedPx;
+  seg[0].y += Math.sin(headAng) * speedPx;
+
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const arenaR = Math.min(canvas.width, canvas.height) * 0.46;
+  const hdist = Math.hypot(seg[0].x - cx, seg[0].y - cy);
+  if (hdist > arenaR - WL * 0.08) {
+    const nx = (seg[0].x - cx) / hdist;
+    const ny = (seg[0].y - cy) / hdist;
+    seg[0].x = cx + nx * (arenaR - WL * 0.08);
+    seg[0].y = cy + ny * (arenaR - WL * 0.08);
+    nn.AVA = clamp(nn.AVA + 0.3);
+  }
+
+  for (let i = 1; i < N_SEG; i++) {
+    const prev = seg[i-1];
+    const curr = seg[i];
+    const dx = curr.x - prev.x, dy = curr.y - prev.y;
+    const curAng = Math.atan2(dy, dx);
+    const prevAng = i >= 2
+      ? Math.atan2(seg[i-1].y - seg[i-2].y, seg[i-1].x - seg[i-2].x)
+      : curAng;
+    const kappaIdx = Math.min(i-1, N_MUS-1);
+    const targetAng = prevAng + kappa[kappaIdx] * 0.9;
+    const rate = dt * 15 * (1 - viscosity * 0.65);
+    const ang = curAng + angDiff(targetAng, curAng) * Math.min(rate, 1);
+    seg[i].x = prev.x + Math.cos(ang) * SEG_LEN;
+    seg[i].y = prev.y + Math.sin(ang) * SEG_LEN;
+  }
+
+  for (let pass = 0; pass < 4; pass++) {
+    for (let i = 1; i < N_SEG; i++) {
+      const p = seg[i-1], c = seg[i];
+      const dx2 = c.x - p.x, dy2 = c.y - p.y;
+      const d = Math.hypot(dx2, dy2);
+      if (d < 1e-6) continue;
+      const err = (d - SEG_LEN) / d;
+      c.x -= dx2 * err * 0.5;
+      c.y -= dy2 * err * 0.5;
+      p.x += dx2 * err * 0.5;
+      p.y += dy2 * err * 0.5;
+    }
+  }
+
+  for (let i = 0; i < N_SEG; i++) {
+    const d2 = Math.hypot(seg[i].x - cx, seg[i].y - cy);
+    if (d2 > arenaR) {
+      const n2x = (seg[i].x - cx) / d2;
+      const n2y = (seg[i].y - cy) / d2;
+      seg[i].x = cx + n2x * arenaR;
+      seg[i].y = cy + n2y * arenaR;
+    }
+  }
+
+  trail.push({ x: seg[0].x, y: seg[0].y });
+  if (trail.length > MAX_TRAIL) trail.shift();
+}
+
+function angDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= 2*Math.PI;
+  while (d < -Math.PI) d += 2*Math.PI;
+  return d;
+}
+
+function bodyRadius(i) {
+  const t = i / (N_SEG - 1);
+  if (t < 0.04) return WL * 0.018 * (t / 0.04);
+  if (t < 0.08) return WL * 0.022;
+  if (t < 0.20) return WL * 0.022 + WL*0.013*(t-0.08)/0.12;
+  if (t < 0.35) return WL * 0.035 * (1-(t-0.2)*0.1);
+  if (t < 0.65) return WL * 0.033 * (1-(t-0.35)*0.04);
+  if (t < 0.85) return WL * 0.030 * (1-(t-0.65)*0.5);
+  return WL * 0.020 * (1-(t-0.85)/0.15);
+}
+
+function drawBackground() {
+  const cx = canvas.width/2, cy = canvas.height/2;
+  const r  = Math.min(canvas.width, canvas.height) * 0.46;
+
+  const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  bg.addColorStop(0, '#0d1a0c');
+  bg.addColorStop(0.7, '#0a1409');
+  bg.addColorStop(1, '#060d05');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.fillStyle = '#0c160b';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60,120,50,0.4)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.globalAlpha = 0.07;
+  ctx.strokeStyle = '#2a5a2a';
+  ctx.lineWidth = 0.4;
+  const step = 35;
+  for (let x = cx - r; x < cx + r; x += step) {
+    for (let y = cy - r; y < cy + r; y += step) {
+      if (Math.hypot(x-cx, y-cy) < r) {
+        ctx.beginPath();
+        ctx.moveTo(x + (Math.sin((x+y)*0.03)*3), y);
+        ctx.lineTo(x + step + (Math.sin((x+y+step)*0.03)*3), y + step);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  ctx.fillStyle = '#060d05';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.fillStyle = '#0c160b';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.clip();
+  const bg2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  bg2.addColorStop(0, '#0e1b0d');
+  bg2.addColorStop(0.8, '#0a140a');
+  bg2.addColorStop(1, '#070f06');
+  ctx.fillStyle = bg2;
+  ctx.fillRect(cx-r, cy-r, r*2, r*2);
+
+  ctx.strokeStyle = 'rgba(25,55,22,0.18)';
+  ctx.lineWidth = 0.5;
+  for (let x = cx-r; x < cx+r; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, cy-r); ctx.lineTo(x, cy+r); ctx.stroke();
+  }
+  for (let y = cy-r; y < cy+r; y += step) {
+    ctx.beginPath(); ctx.moveTo(cx-r, y); ctx.lineTo(cx+r, y); ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.strokeStyle = 'rgba(70,140,60,0.35)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 6, 0, Math.PI*2);
+  ctx.strokeStyle = 'rgba(40,90,35,0.18)';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+}
+
+function drawFood() {
+  for (const f of foods) {
+    const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+    grad.addColorStop(0, `rgba(140,200,80,${0.28 + f.strength*0.12})`);
+    grad.addColorStop(0.5, `rgba(100,170,60,${0.14 + f.strength*0.08})`);
+    grad.addColorStop(1, 'rgba(70,140,50,0)');
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(130,195,75,${0.5 + f.strength*0.2})`;
+    for (const b of f.bacteria) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    const pulse = (Math.sin(simTime * 1.8) * 0.5 + 0.5);
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r * (1.1 + pulse * 0.15), 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(140,210,80,${0.1 + pulse*0.06})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
+function drawTrail() {
+  if (trail.length < 3) return;
+  ctx.beginPath();
+  ctx.moveTo(trail[0].x, trail[0].y);
+  for (let i = 1; i < trail.length; i++) {
+    const alpha = (i / trail.length) * 0.07;
+    if (i === 1) ctx.beginPath(), ctx.moveTo(trail[i].x, trail[i].y);
+    else ctx.lineTo(trail[i].x, trail[i].y);
+  }
+  ctx.strokeStyle = 'rgba(80,160,70,0.055)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawWorm() {
+  if (seg.length < 2) return;
+  const N = seg.length;
+
+  const leftPts = [], rightPts = [];
+  for (let i = 0; i < N; i++) {
+    let dx, dy;
+    if (i === 0)   { dx = seg[0].x-seg[1].x; dy = seg[0].y-seg[1].y; }
+    else if (i===N-1){ dx=seg[N-2].x-seg[N-1].x; dy=seg[N-2].y-seg[N-1].y; }
+    else { dx=seg[i-1].x-seg[i+1].x; dy=seg[i-1].y-seg[i+1].y; }
+    const len = Math.hypot(dx,dy)||1;
+    const nx=-dy/len, ny=dx/len;
+    const r = bodyRadius(i);
+    leftPts.push({x: seg[i].x+nx*r, y: seg[i].y+ny*r});
+    rightPts.push({x: seg[i].x-nx*r, y: seg[i].y-ny*r});
+  }
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,60,0,0.35)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetX = 3; ctx.shadowOffsetY = 4;
+
+  const bodyPath = () => {
+    ctx.moveTo(leftPts[0].x, leftPts[0].y);
+    for (let i=1;i<N;i++){
+      const p0=leftPts[i-1],p1=leftPts[i];
+      ctx.quadraticCurveTo(p0.x,p0.y,(p0.x+p1.x)/2,(p0.y+p1.y)/2);
+    }
+    ctx.lineTo(rightPts[N-1].x, rightPts[N-1].y);
+    for (let i=N-2;i>=0;i--){
+      const p0=rightPts[i+1],p1=rightPts[i];
+      ctx.quadraticCurveTo(p0.x,p0.y,(p0.x+p1.x)/2,(p0.y+p1.y)/2);
+    }
+    ctx.closePath();
+  };
+
+  ctx.beginPath(); bodyPath();
+
+  const fwdStr = clamp(nn.AVB - 0.3, 0, 1);
+  const feeding = chemField.conc > 0.35 && nn.AVB > 0.5;
+  const baseCol = feeding ? [200,225,165] : [215,228,185];
+  ctx.fillStyle = `rgba(${baseCol[0]},${baseCol[1]},${baseCol[2]},0.88)`;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.beginPath(); bodyPath();
+  ctx.strokeStyle = 'rgba(95,125,70,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  ctx.beginPath(); bodyPath();
+  ctx.save();
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(seg[0].x, seg[0].y);
+  for (let i=1;i<N;i++) {
+    const p0=seg[i-1], p1=seg[i];
+    ctx.quadraticCurveTo(p0.x,p0.y,(p0.x+p1.x)/2,(p0.y+p1.y)/2);
+  }
+  ctx.strokeStyle = 'rgba(255,255,240,0.13)';
+  ctx.lineWidth = bodyRadius(Math.floor(N*0.35)) * 1.0;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(105,135,78,0.22)';
+  ctx.lineWidth = 0.6;
+  for (let i=1; i<N-1; i++) {
+    const l=leftPts[i], r2=rightPts[i];
+    ctx.beginPath();
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(r2.x, r2.y);
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(seg[4].x, seg[4].y);
+  for (let i=5;i<N-3;i++){
+    const p0=seg[i-1],p1=seg[i];
+    ctx.quadraticCurveTo(p0.x,p0.y,(p0.x+p1.x)/2,(p0.y+p1.y)/2);
+  }
+  ctx.strokeStyle = 'rgba(175,152,95,0.22)';
+  ctx.lineWidth = bodyRadius(Math.floor(N*0.5)) * 0.9;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  for (let gi=8; gi<=16; gi+=4) {
+    if (gi < N) {
+      ctx.beginPath();
+      ctx.arc(seg[gi].x, seg[gi].y, bodyRadius(gi)*0.4, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(200,180,120,0.12)';
+      ctx.fill();
+    }
+  }
+
+  const pumpFreq = 4;
+  const pumpPhase = (Math.sin(simTime * pumpFreq * Math.PI * 2) * 0.5 + 0.5);
+  const pharynxAlpha = feeding ? 0.45 + pumpPhase * 0.3 : 0.28;
+  const pharynxCol = feeding ? `rgba(240,200,100,${pharynxAlpha})` : `rgba(190,148,78,${pharynxAlpha})`;
+
+  ctx.beginPath();
+  ctx.moveTo(seg[1].x, seg[1].y);
+  for (let i=2;i<=Math.min(5,N-1);i++){
+    const p0=seg[i-1],p1=seg[i];
+    ctx.quadraticCurveTo(p0.x,p0.y,(p0.x+p1.x)/2,(p0.y+p1.y)/2);
+  }
+  ctx.strokeStyle = pharynxCol;
+  ctx.lineWidth = bodyRadius(2) * 1.3;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  if (N > 5) {
+    const gb = seg[4];
+    ctx.beginPath();
+    ctx.arc(gb.x, gb.y, bodyRadius(4)*0.9, 0, Math.PI*2);
+    ctx.fillStyle = feeding ? `rgba(255,210,90,${0.3+pumpPhase*0.25})` : 'rgba(190,148,78,0.2)';
+    ctx.fill();
+  }
+
+  const headDir = Math.atan2(seg[0].y-seg[1].y, seg[0].x-seg[1].x);
+  const hR = bodyRadius(0) * 1.4;
+  const chemActive = chemField.conc > 0.05;
+  const chemGlow = clamp(chemField.conc * 2);
+  for (const side of [-1, 1]) {
+    const ax = seg[0].x + Math.cos(headDir + side*Math.PI/2)*hR*0.7 + Math.cos(headDir)*hR*0.4;
+    const ay = seg[0].y + Math.sin(headDir + side*Math.PI/2)*hR*0.7 + Math.sin(headDir)*hR*0.4;
+    const aR = hR * 0.28;
+    ctx.beginPath();
+    ctx.arc(ax, ay, aR, 0, Math.PI*2);
+    if (chemActive) {
+      const ag = ctx.createRadialGradient(ax,ay,0,ax,ay,aR*2.5);
+      ag.addColorStop(0, `rgba(255,230,80,${0.6+chemGlow*0.35})`);
+      ag.addColorStop(1, 'rgba(255,220,60,0)');
+      ctx.fillStyle = ag;
+      ctx.arc(ax, ay, aR*2.5, 0, Math.PI*2);
+    }
+    ctx.beginPath();
+    ctx.arc(ax, ay, aR, 0, Math.PI*2);
+    ctx.fillStyle = chemActive
+      ? `rgba(255,220,70,${0.55+chemGlow*0.4})`
+      : 'rgba(70,110,55,0.7)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(50,85,38,0.9)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  const head = seg[0];
+  const hr2 = bodyRadius(0) * 1.6;
+  const hsh = ctx.createRadialGradient(
+    head.x + Math.cos(headDir)*hr2*0.4, head.y + Math.sin(headDir)*hr2*0.4, 0,
+    head.x, head.y, hr2);
+  hsh.addColorStop(0, 'rgba(255,255,245,0.30)');
+  hsh.addColorStop(1, 'rgba(220,235,200,0)');
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, hr2, 0, Math.PI*2);
+  ctx.fillStyle = hsh;
+  ctx.fill();
+
+  for (let j=0; j<N_MUS; j+=3) {
+    const i = j < N ? j : N-1;
+    const diffD = MUS_D[j] - 0.3;
+    const diffV = MUS_V[j] - 0.3;
+    if (Math.abs(diffD) > 0.12) {
+      const px = (leftPts[i].x + seg[i].x)/2;
+      const py = (leftPts[i].y + seg[i].y)/2;
+      const mg = ctx.createRadialGradient(px,py,0,px,py,bodyRadius(i)*1.5);
+      mg.addColorStop(0, `rgba(100,220,100,${diffD*0.35})`);
+      mg.addColorStop(1, 'rgba(100,220,100,0)');
+      ctx.beginPath();
+      ctx.arc(px,py,bodyRadius(i)*1.5,0,Math.PI*2);
+      ctx.fillStyle = mg;
+      ctx.fill();
+    }
+    if (Math.abs(diffV) > 0.12) {
+      const px = (rightPts[i].x + seg[i].x)/2;
+      const py = (rightPts[i].y + seg[i].y)/2;
+      const vg = ctx.createRadialGradient(px,py,0,px,py,bodyRadius(i)*1.5);
+      vg.addColorStop(0, `rgba(100,160,255,${diffV*0.3})`);
+      vg.addColorStop(1, 'rgba(100,160,255,0)');
+      ctx.beginPath();
+      ctx.arc(px,py,bodyRadius(i)*1.5,0,Math.PI*2);
+      ctx.fillStyle = vg;
+      ctx.fill();
+    }
+  }
+}
+
+function drawParticles() {
+  for (let i=particles.length-1;i>=0;i--) {
+    const p=particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.04; p.life-=0.025;
+    if(p.life<=0){particles.splice(i,1);continue;}
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${p.col},${p.life*0.9})`;
+    ctx.fill();
+  }
+}
+
+function inferBehavior() {
+  const avb=nn.AVB, ava=nn.AVA;
+  const fwdDom = avb - ava;
+  const meanKappa = Array.from(kappa).reduce((s,k)=>s+Math.abs(k),0)/N_MUS;
+  const headKappa = Math.abs(kappa[0]);
+  const conc = chemField.conc;
+
+  if (conc > 0.35 && avb > 0.5 && meanKappa < 0.15) {
+    return ['Feeding', 'Pharyngeal pumping @ ' + (4).toFixed(0) + ' Hz'];
+  }
+  if (fwdDom < -0.12) {
+    if (meanKappa > 0.3) return ['Pirouette', 'AVA active + high curvature'];
+    return ['Reversing', 'AVA command interneuron dominant'];
+  }
+  if (headKappa > 0.35) {
+    if (conc > 0.05) return ['Chemotaxis turn', 'RIA/SMB steering head toward gradient'];
+    return ['Omega turn', 'Deep head-body bend (SMB active)'];
+  }
+  if (conc > 0.05 && fwdDom > 0.1) {
+    return ['Chemotaxis', 'ASEL→AIY→AVB circuit active'];
+  }
+  if (avb > 0.45 && meanKappa < 0.35) {
+    return ['Forward crawl', 'DB/VB + proprioceptive wave'];
+  }
+  return ['Quiescence', 'Low AVB/AVA, awaiting stimulus'];
+}
+
+let lastHeadPos = null;
+let speedSmooth = 0;
+let freqEstTimer = 0, freqEstCount = 0, lastFreqDir = 0, freqSmooth = 0;
+
+function updateStats(dt) {
+  const hx=seg[0].x, hy=seg[0].y;
+  if (lastHeadPos) {
+    const spPx = Math.hypot(hx-lastHeadPos.x, hy-lastHeadPos.y) / dt;
+    const spUm = spPx * (1000/WL);
+    speedSmooth += (spUm - speedSmooth) * 0.1;
+  }
+  lastHeadPos = {x:hx, y:hy};
+
+  const k3sign = kappa[3] > 0 ? 1 : -1;
+  if (k3sign !== lastFreqDir && lastFreqDir !== 0) {
+    freqEstCount++;
+    freqEstTimer = 0;
+  }
+  lastFreqDir = k3sign;
+  freqEstTimer += dt;
+  if (freqEstTimer > 2) {
+    freqSmooth = freqEstCount / freqEstTimer / 2;
+    freqEstCount = 0; freqEstTimer = 0;
+  }
+
+  let curv=0;
+  for (let i=1;i<N_SEG-1;i++){
+    const a=seg[i-1],b=seg[i],c=seg[i+1];
+    const v1x=a.x-b.x,v1y=a.y-b.y;
+    const v2x=c.x-b.x,v2y=c.y-b.y;
+    const cos=clamp((v1x*v2x+v1y*v2y)/(Math.hypot(v1x,v1y)*Math.hypot(v2x,v2y)+1e-6),-1,1);
+    curv+=Math.acos(cos)*180/Math.PI;
+  }
+  const avgCurv=(curv/(N_SEG-2));
+  const disp=Math.hypot(seg[0].x-origin.x, seg[0].y-origin.y)*(1000/WL);
+
+  document.getElementById('s-time').textContent = simTime.toFixed(1)+'s';
+  document.getElementById('s-spd').textContent  = Math.abs(speedSmooth).toFixed(0)+'µm/s';
+  document.getElementById('s-frq').textContent  = freqSmooth.toFixed(2)+'Hz';
+  document.getElementById('s-crv').textContent  = avgCurv.toFixed(1)+'°';
+  document.getElementById('s-dx').textContent   = disp.toFixed(0)+'µm';
+
+  const updateN = (key, val) => {
+    const dot = document.getElementById('d-'+key);
+    const fill= document.getElementById('f-'+key);
+    if (!dot||!fill) return;
+    const pct = (val*100).toFixed(0)+'%';
+    fill.style.width = pct;
+    dot.style.opacity = 0.3+val*0.7;
+    dot.style.boxShadow = val>0.4 ? `0 0 ${4+val*8}px currentColor` : 'none';
+  };
+  updateN('asel', nn.ASEL);
+  updateN('aser', nn.ASER);
+  updateN('aiy',  nn.AIY);
+  updateN('aiz',  nn.AIZ);
+  updateN('avb',  nn.AVB);
+  updateN('ava',  nn.AVA);
+  updateN('smb',  (nn.SMB_D+nn.SMB_V)/2);
+
+  const [behName, behSrc] = inferBehavior();
+  document.getElementById('beh-name').textContent = behName;
+  document.getElementById('beh-src').textContent  = behSrc;
+}
+
+let lastTS = 0;
+function loop(ts) {
+  const rawDT = Math.min((ts-lastTS)/1000, 0.05);
+  lastTS = ts;
+
+  if (!paused) {
+    const dt = rawDT * timescale;
+    simTime += rawDT;
+
+    for (let fi=foods.length-1;fi>=0;fi--) {
+      const f=foods[fi];
+      if (chemField.conc > 0.6 && Math.hypot(seg[0].x-f.x,seg[0].y-f.y) < f.r*0.3) {
+        f.strength = Math.max(0, f.strength - dt * 0.08);
+        if (f.strength < 0.05) foods.splice(fi,1);
+      }
+    }
+
+    updateChemSensing();
+    updateNeuralNetwork(dt);
+    updateMotorNeurons(dt);
+    updateBody(dt);
+
+    updateStats(rawDT);
+  }
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawBackground();
+  drawTrail();
+  drawFood();
+  drawWorm();
+  drawParticles();
+
+  requestAnimationFrame(loop);
+}
+
+function spawnFood(x,y) {
+  const r = WL * 0.13;
+  const bact=[];
+  for(let i=0;i<80;i++){
+    const a=Math.random()*Math.PI*2, d=Math.random()*r*0.92;
+    bact.push({x:x+Math.cos(a)*d, y:y+Math.sin(a)*d, r:1+Math.random()*1.8});
+  }
+  foods.push({x,y,r,bacteria:bact,strength:1.0});
+}
+
+function prodWorm(x,y) {
+  let minD=Infinity, minI=0;
+  for(let i=0;i<N_SEG;i++){
+    const d=Math.hypot(seg[i].x-x,seg[i].y-y);
+    if(d<minD){minD=d;minI=i;}
+  }
+  if(minD>WL*0.25) return;
+
+  const col = minI < N_SEG/2 ? '120,200,255' : '255,160,100';
+  for(let i=0;i<25;i++){
+    const a=Math.random()*Math.PI*2, spd=1+Math.random()*3;
+    particles.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:2+Math.random()*3,life:1,col});
+  }
+
+  if(minI < N_SEG/2) {
+    nn.AVA = Math.min(1, nn.AVA + 0.55);
+    nn.AVB = Math.max(0, nn.AVB - 0.4);
+    nn.AIZ = Math.min(1, nn.AIZ + 0.4);
+  } else {
+    nn.AVB = Math.min(1, nn.AVB + 0.45);
+    nn.AVA = Math.max(0, nn.AVA - 0.35);
+  }
+}
+
+let holdTmr=null, holdDone=false;
+function onDown(x,y){
+  holdDone=false;
+  holdTmr=setTimeout(()=>{
+    holdDone=true;
+    prodWorm(x,y);
+  }, 380);
+}
+function onUp(x,y){
+  clearTimeout(holdTmr);
+  if(!holdDone) spawnFood(x,y);
+}
+
+canvas.addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  const r=canvas.getBoundingClientRect();
+  onDown(e.clientX-r.left, e.clientY-r.top);
+});
+canvas.addEventListener('pointerup', e=>{
+  e.preventDefault();
+  const r=canvas.getBoundingClientRect();
+  onUp(e.clientX-r.left, e.clientY-r.top);
+});
+canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+canvas.addEventListener('touchend',e=>e.preventDefault(),{passive:false});
+
+document.getElementById('btn-pause').addEventListener('click',()=>{
+  paused=!paused;
+  const b=document.getElementById('btn-pause');
+  b.textContent=paused?'▶ Resume':'⏸ Pause';
+  b.classList.toggle('hi',paused);
+});
+document.getElementById('btn-food').addEventListener('click',()=>{
+  const cx=canvas.width/2, cy=canvas.height/2;
+  const a=Math.random()*Math.PI*2, r=Math.min(canvas.width,canvas.height)*0.28;
+  spawnFood(cx+Math.cos(a)*r*Math.random(), cy+Math.sin(a)*r*Math.random());
+});
+document.getElementById('btn-reset').addEventListener('click',()=>{
+  foods=[];particles=[];
+  initWorm();
+  nn.AVB=0.65;nn.AVA=0.25;nn.AIY=0.5;nn.AIZ=0.3;
+});
+document.getElementById('btn-noise').addEventListener('click',()=>{
+  addNoise=!addNoise;
+  document.getElementById('btn-noise').classList.toggle('hi',addNoise);
+});
+
+const sliders=[
+  ['sl-ts','l-ts',(v)=>{timescale=v;},v=>v.toFixed(2)+'×'],
+  ['sl-vi','l-vi',(v)=>{viscosity=v;},v=>v.toFixed(2)],
+  ['sl-cc','l-cc',(v)=>{chemConc=v;},v=>v.toFixed(2)+'×'],
+  ['sl-pf','l-pf',(v)=>{propFdbk=v;},v=>v.toFixed(2)+'×'],
+];
+for(const[sid,lid,fn,fmt] of sliders){
+  const el=document.getElementById(sid);
+  const ll=document.getElementById(lid);
+  el.addEventListener('input',()=>{fn(parseFloat(el.value));ll.textContent=fmt(parseFloat(el.value));});
+}
+
+document.getElementById('copy-btn').addEventListener('click', async ()=>{
+  try {
+    const html=document.documentElement.outerHTML;
+    await navigator.clipboard.writeText(html);
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='⎘ Copy HTML';btn.classList.remove('copied');},2200);
+  } catch(e) {
+    const ta=document.createElement('textarea');
+    ta.value=document.documentElement.outerHTML;
+    ta.style.cssText='position:fixed;opacity:0;top:0;left:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='⎘ Copy HTML';btn.classList.remove('copied');},2200);
+  }
+});
+
+setTimeout(()=>{const h=document.getElementById('hint');if(h)h.style.opacity='0';},4500);
+
+window.addEventListener('resize',resize);
+resize();
+setTimeout(()=>{
+  const cx=canvas.width/2, cy=canvas.height/2;
+  spawnFood(cx + Math.min(canvas.width,canvas.height)*0.22, cy - Math.min(canvas.width,canvas.height)*0.15);
+  spawnFood(cx - Math.min(canvas.width,canvas.height)*0.20, cy + Math.min(canvas.width,canvas.height)*0.18);
+},200);
+
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
