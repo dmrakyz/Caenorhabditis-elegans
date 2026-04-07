@@ -118,25 +118,35 @@ let addNoise  = false;
 let simTime   = 0;
 let origin    = { x: 0, y: 0 };
 
-const TAU = {
-  ASEL: 0.08, ASER: 0.08,
-  AWC:  0.10,
-  AIY:  0.15, AIZ:  0.15,
-  RIA:  0.12,
-  AVB:  0.20, AVA:  0.20,
-  AIB:  0.15,
-  SMB:  0.10, RMD:  0.10,
+// Neuron parameters for ALIF
+const NEURON_PARAMS = {
+  ASEL: { tau: 0.12, a: 0.8, b: 0.02, thr: 0.65 },
+  ASER: { tau: 0.12, a: 0.8, b: 0.02, thr: 0.65 },
+  AWC_L:{ tau: 0.25, a: 1.2, b: 0.015, thr: 0.70 },
+  AWC_R:{ tau: 0.25, a: 1.2, b: 0.015, thr: 0.70 },
+  AIY:  { tau: 0.28, a: 2.5, b: 0.035, thr: 0.68 },
+  AIZ:  { tau: 0.28, a: 2.5, b: 0.035, thr: 0.68 },
+  AIB:  { tau: 0.35, a: 2.0, b: 0.03,  thr: 0.65 },
+  RIA_D:{ tau: 0.30, a: 1.8, b: 0.025, thr: 0.62 },
+  RIA_V:{ tau: 0.30, a: 1.8, b: 0.025, thr: 0.62 },
+  AVB:  { tau: 0.45, a: 3.0, b: 0.04,  thr: 0.72 },
+  AVA:  { tau: 0.45, a: 3.0, b: 0.04,  thr: 0.72 },
+  SMB_D:{ tau: 0.32, a: 1.5, b: 0.02,  thr: 0.60 },
+  SMB_V:{ tau: 0.32, a: 1.5, b: 0.02,  thr: 0.60 },
+  RMD_D:{ tau: 0.22, a: 1.0, b: 0.01,  thr: 0.55 },
+  RMD_V:{ tau: 0.22, a: 1.0, b: 0.01,  thr: 0.55 },
 };
 
+// Initialize neurons as objects
 let nn = {
-  ASEL: 0.5, ASER: 0.5,
-  AWC_L: 0.3, AWC_R: 0.3,
-  AIY: 0.5, AIZ: 0.3,
-  RIA_D: 0.4, RIA_V: 0.4,
-  AVB: 0.6, AVA: 0.3,
-  AIB: 0.35,
-  SMB_D: 0.3, SMB_V: 0.3,
-  RMD_D: 0.3, RMD_V: 0.3,
+  ASEL: {V: 0.5, w: 0.0}, ASER: {V: 0.5, w: 0.0},
+  AWC_L:{V: 0.3, w: 0.0}, AWC_R:{V: 0.3, w: 0.0},
+  AIY:  {V: 0.5, w: 0.0}, AIZ:  {V: 0.3, w: 0.0},
+  RIA_D:{V: 0.4, w: 0.0}, RIA_V:{V: 0.4, w: 0.0},
+  AVB:  {V: 0.65,w: 0.0}, AVA:  {V: 0.25,w: 0.0},
+  AIB:  {V: 0.35,w: 0.0},
+  SMB_D:{V: 0.3, w: 0.0}, SMB_V:{V: 0.3, w: 0.0},
+  RMD_D:{V: 0.3, w: 0.0}, RMD_V:{V: 0.3, w: 0.0},
 };
 
 let DB = new Float32Array(N_SEG).fill(0.3);
@@ -191,14 +201,39 @@ function initWorm() {
   }
   segAngle.fill(0);
   kappa.fill(0);
-  MUS_D.fill(0.15); MUS_V.fill(0.15);
-  DB.fill(0.3); VB.fill(0.3);
-  DA.fill(0.2); VA.fill(0.2);
+  MUS_D.fill(0.15); 
+  MUS_V.fill(0.15);
+  DB.fill(0.3); 
+  VB.fill(0.3);
+  DA.fill(0.2); 
+  VA.fill(0.2);
   trail = [];
   simTime = 0;
   origin = { x: seg[0].x, y: seg[0].y };
-  nn.AVB = 0.65; nn.AVA = 0.25;
-  nn.AIY = 0.5;  nn.AIZ = 0.3;
+
+  // === ALIF Neuron Reset (full reset) ===
+  nn.ASEL.V = 0.50;  nn.ASEL.w = 0.0;
+  nn.ASER.V = 0.50;  nn.ASER.w = 0.0;
+
+  nn.AWC_L.V = 0.30; nn.AWC_L.w = 0.0;
+  nn.AWC_R.V = 0.30; nn.AWC_R.w = 0.0;
+
+  nn.AIY.V = 0.52;   nn.AIY.w = 0.0;
+  nn.AIZ.V = 0.28;   nn.AIZ.w = 0.0;
+
+  nn.RIA_D.V = 0.40; nn.RIA_D.w = 0.0;
+  nn.RIA_V.V = 0.40; nn.RIA_V.w = 0.0;
+
+  nn.AVB.V = 0.68;   nn.AVB.w = 0.0;
+  nn.AVA.V = 0.22;   nn.AVA.w = 0.0;
+
+  nn.AIB.V = 0.35;   nn.AIB.w = 0.0;
+
+  nn.SMB_D.V = 0.30; nn.SMB_D.w = 0.0;
+  nn.SMB_V.V = 0.30; nn.SMB_V.w = 0.0;
+
+  nn.RMD_D.V = 0.32; nn.RMD_D.w = 0.0;
+  nn.RMD_V.V = 0.32; nn.RMD_V.w = 0.0;
 }
 
 function updateChemSensing() {
@@ -212,58 +247,76 @@ function updateChemSensing() {
   }
   totalConc = clamp(totalConc * chemConc, 0, 1);
 
-  const prevConc = chemField.conc;
-  const dConc = totalConc - prevConc;
-
-  const targetASEL = clamp(0.2 + totalConc * 0.6 + dConc * 5, 0, 1);
-  const targetASER = clamp(0.25 + (1 - totalConc) * 0.35 - dConc * 3, 0, 1);
-
-  nn.ASEL += (targetASEL - nn.ASEL) / (TAU.ASEL / 0.016 + 1);
-  nn.ASER += (targetASER - nn.ASER) / (TAU.ASER / 0.016 + 1);
-
   chemField.conc = totalConc;
-
-  const awcTarget = clamp(totalConc * 0.7, 0, 1);
-  nn.AWC_L += (awcTarget - nn.AWC_L) / 8;
-  nn.AWC_R += (awcTarget * 0.9 - nn.AWC_R) / 8;
+  // ALIF neurons already read chemField.conc directly — no more manual updates here
 }
 
 function updateNeuralNetwork(dt) {
-  const {ASEL,ASER,AWC_L,AWC_R,AIY,AIZ,RIA_D,RIA_V,
-         AVB,AVA,AIB,SMB_D,SMB_V,RMD_D,RMD_V} = nn;
-
-  const nz = addNoise ? (Math.random()-0.5)*0.04 : 0;
-
-  const dAIY = (0.3 + ASEL*0.5 + AWC_L*0.3 - AIZ*0.4 - 0.15 + nz - AIY) / (TAU.AIY/dt);
-  nn.AIY = clamp(AIY + dAIY * dt * 10);
-
-  const dAIZ = (0.2 + ASER*0.55 - AWC_R*0.25 - AIY*0.3 + nz - AIZ) / (TAU.AIZ/dt);
-  nn.AIZ = clamp(AIZ + dAIZ * dt * 10);
-
-  const dAIB = (0.15 + ASER*0.3 - AWC_L*0.4 + nz - AIB) / (TAU.AIB/dt);
-  nn.AIB = clamp(AIB + dAIB * dt * 10);
-
-  const dRIAD = (0.3 + AIY*0.4 - AIZ*0.2 - RIA_D) / 5;
-  const dRIAV = (0.3 + AIZ*0.4 - AIY*0.2 - RIA_V) / 5;
-  nn.RIA_D = clamp(RIA_D + dRIAD * dt * 10);
-  nn.RIA_V = clamp(RIA_V + dRIAV * dt * 10);
-
+  const nz = addNoise ? (Math.random() - 0.5) * 0.04 : 0;
   const avgConc = chemField.conc;
-  const dAVB = (0.4 + AIY*0.5 + avgConc*0.2 - AVA*0.7 - AIB*0.2 + nz - AVB) / (TAU.AVB/dt);
-  nn.AVB = clamp(AVB + dAVB * dt * 8);
 
-  const dAVA = (0.15 + AIZ*0.55 + AIB*0.35 - AVB*0.7 + nz - AVA) / (TAU.AVA/dt);
-  nn.AVA = clamp(AVA + dAVA * dt * 8);
+  // Helper: one ALIF step
+  function updateALIF(neuron, input, params) {
+    const {tau, a, b, thr} = params;
+    neuron.V += dt * ( -neuron.V/tau + input - neuron.w );
+    neuron.w += dt * ( a * (neuron.V - 0.5) - b * neuron.w );   // adaptation
 
-  const dSMBD = (0.2 + RIA_D*0.5 - SMB_D) / 4;
-  const dSMBV = (0.2 + RIA_V*0.5 - SMB_V) / 4;
-  nn.SMB_D = clamp(SMB_D + dSMBD * dt * 10);
-  nn.SMB_V = clamp(SMB_V + dSMBV * dt * 10);
+    let spike = 0;
+    if (neuron.V > thr) {
+      spike = 1;
+      neuron.V = 0.15;                    // reset
+      neuron.w += 0.12;                   // strong adaptation after spike
+    }
+    return spike;
+  }
 
+  // === Sensory layer ===
+  const targetASEL = clamp(0.22 + chemField.conc * 0.68 + (chemField.conc - (nn.ASEL.V||0.5)) * 6, 0, 1);
+  const targetASER = clamp(0.26 + (1 - chemField.conc) * 0.42 - (chemField.conc - (nn.ASER.V||0.5)) * 4, 0, 1);
+
+  updateALIF(nn.ASEL, targetASEL, NEURON_PARAMS.ASEL);
+  updateALIF(nn.ASER, targetASER, NEURON_PARAMS.ASER);
+
+  updateALIF(nn.AWC_L, clamp(chemField.conc * 0.75, 0, 1), NEURON_PARAMS.AWC_L);
+  updateALIF(nn.AWC_R, clamp(chemField.conc * 0.68, 0, 1), NEURON_PARAMS.AWC_R);
+
+  // === Interneurons & command (with anti-clockwise bias fix) ===
+  const antiClock = -0.06;   // ← change to -0.10 or +0.04 if still biased
+
+  const iAIY = 0.38 + nn.ASEL.V * 0.82 + nn.AWC_L.V * 0.18 - nn.AIZ.V * 0.32 + nz;
+  updateALIF(nn.AIY, iAIY, NEURON_PARAMS.AIY);
+
+  const iAIZ = 0.20 + nn.ASER.V * 0.85 - nn.AWC_R.V * 0.25 - nn.AIY.V * 0.28 + nz;
+  updateALIF(nn.AIZ, iAIZ, NEURON_PARAMS.AIZ);
+
+  const iAIB = 0.18 + nn.ASER.V * 0.42 - nn.AWC_L.V * 0.48 + nz;
+  updateALIF(nn.AIB, iAIB, NEURON_PARAMS.AIB);
+
+  // RIA — fixed symmetry + small anti-clockwise bias
+  const iRIAD = 0.48 + nn.AIY.V * 0.48 - nn.AIZ.V * 0.48 + antiClock;
+  const iRIAV = 0.48 + nn.AIZ.V * 0.48 - nn.AIY.V * 0.48 - antiClock;
+  updateALIF(nn.RIA_D, iRIAD, NEURON_PARAMS.RIA_D);
+  updateALIF(nn.RIA_V, iRIAV, NEURON_PARAMS.RIA_V);
+
+  // Command neurons
+  const iAVB = 0.45 + nn.AIY.V * 0.65 + avgConc * 0.35 - nn.AVA.V * 0.70 - nn.AIB.V * 0.20 + nz;
+  const iAVA = 0.15 + nn.AIZ.V * 0.70 + nn.AIB.V * 0.45 - nn.AVB.V * 0.72 + nz;
+  updateALIF(nn.AVB.V, iAVB, NEURON_PARAMS.AVB);
+  updateALIF(nn.AVA.V, iAVA, NEURON_PARAMS.AVA);
+
+  // Head motors
+  const iSMBD = 0.26 + nn.RIA_D.V * 0.58;
+  const iSMBV = 0.26 + nn.RIA_V.V * 0.58;
+  updateALIF(nn.SMB_D, iSMBD, NEURON_PARAMS.SMB_D);
+  updateALIF(nn.SMB_V, iSMBV, NEURON_PARAMS.SMB_V);
+
+  // RMD (fast gradient)
   const headGrad = getHeadGradient();
-  nn.RMD_D = clamp(0.3 + headGrad.d * 0.5);
-  nn.RMD_V = clamp(0.3 + headGrad.v * 0.5);
+  nn.RMD_D.V = clamp(0.34 + headGrad.d * 0.52);
+  nn.RMD_V.V = clamp(0.34 + headGrad.v * 0.52);
 }
+
+
 
 function getHeadGradient() {
   if (foods.length === 0) return { d: 0, v: 0 };
@@ -287,10 +340,14 @@ function getHeadGradient() {
 }
 
 function updateMotorNeurons(dt) {
-  const avb = nn.AVB;
-  const ava = nn.AVA;
+  const avb = nn.AVB.V;
+  const ava = nn.AVA.V;
+  const smbD = nn.SMB_D.V;
+  const smbV = nn.SMB_V.V;
+  const rmdD = nn.RMD_D.V;
+  const rmdV = nn.RMD_V.V;
+
   const fwd = sig(avb - ava, 6);
-  const rev = 1 - fwd;
 
   for (let i = 0; i < N_SEG; i++) {
     const ahead = Math.min(i + 3, N_SEG - 1);
@@ -298,21 +355,13 @@ function updateMotorNeurons(dt) {
     const srV = SR_V[ahead];
 
     const dbTarget = clamp(
-      avb * 0.5
-      + srV * 1.2 * propFdbk
-      - VB[i] * 0.6
-      - DA[i] * ava * 0.5
-      + (Math.random()-0.5)*0.03
+      avb * 0.5 + srV * 1.2 * propFdbk - VB[i] * 0.6 - DA[i] * ava * 0.5 + (Math.random()-0.5)*0.03
     );
     DB[i] += (dbTarget - DB[i]) * dt * 18;
     DB[i] = clamp(DB[i]);
 
     const vbTarget = clamp(
-      avb * 0.5
-      + srD * 1.2 * propFdbk
-      - DB[i] * 0.6
-      - VA[i] * ava * 0.5
-      + (Math.random()-0.5)*0.03
+      avb * 0.5 + srD * 1.2 * propFdbk - DB[i] * 0.6 - VA[i] * ava * 0.5 + (Math.random()-0.5)*0.03
     );
     VB[i] += (vbTarget - VB[i]) * dt * 18;
     VB[i] = clamp(VB[i]);
@@ -329,7 +378,7 @@ function updateMotorNeurons(dt) {
     VA[i] = clamp(VA[i]);
   }
 
-  const smbBias = (nn.SMB_D - nn.SMB_V) * 0.7 + (nn.RMD_D - nn.RMD_V) * 0.5;
+  const smbBias = (smbD - smbV) * 0.7 + (rmdD - rmdV) * 0.5;
   DB[0] += smbBias * 0.5;
   VB[0] -= smbBias * 0.5;
   DB[0] = clamp(DB[0]);
@@ -360,7 +409,7 @@ function updateBody(dt) {
     SR_V[i] = clamp(-k * 0.9, 0, 1);
   }
 
-  const fwdDrive = clamp(nn.AVB - nn.AVA + 0.5, 0, 1);
+  const fwdDrive = clamp(nn.AVB.V - nn.AVA.V + 0.5, 0, 1);
   const speed = (fwdDrive - 0.5) * 2;
   const speedPx = speed * WL * 0.24 * dt;
 
@@ -377,7 +426,7 @@ function updateBody(dt) {
     const ny = (seg[0].y - cy) / hdist;
     seg[0].x = cx + nx * (arenaR - WL * 0.08);
     seg[0].y = cy + ny * (arenaR - WL * 0.08);
-    nn.AVA = clamp(nn.AVA + 0.3);
+    nn.AVA.V = clamp(nn.AVA.V + 0.3);
   }
 
   for (let i = 1; i < N_SEG; i++) {
@@ -396,13 +445,20 @@ function updateBody(dt) {
     seg[i].y = prev.y + Math.sin(ang) * SEG_LEN;
   }
 
-  for (let pass = 0; pass < 4; pass++) {
+  // Inside updateBody(dt), replace the "for (let pass = 0; pass < 4; pass++)" block:
+
+  // Dynamic iterations based on activity
+  const totalCurv = kappa.reduce((sum, k) => sum + Math.abs(k), 0);
+  const iterations = Math.max(4, Math.min(12, 4 + Math.floor(totalCurv * 12)));
+
+  for (let pass = 0; pass < iterations; pass++) {
     for (let i = 1; i < N_SEG; i++) {
       const p = seg[i-1], c = seg[i];
       const dx2 = c.x - p.x, dy2 = c.y - p.y;
       const d = Math.hypot(dx2, dy2);
       if (d < 1e-6) continue;
-      const err = (d - SEG_LEN) / d;
+
+      const err = (d - SEG_LEN) / d * 0.65;   // slightly stronger correction
       c.x -= dx2 * err * 0.5;
       c.y -= dy2 * err * 0.5;
       p.x += dx2 * err * 0.5;
@@ -842,13 +898,13 @@ function updateStats(dt) {
     dot.style.opacity = 0.3+val*0.7;
     dot.style.boxShadow = val>0.4 ? `0 0 ${4+val*8}px currentColor` : 'none';
   };
-  updateN('asel', nn.ASEL);
-  updateN('aser', nn.ASER);
-  updateN('aiy',  nn.AIY);
-  updateN('aiz',  nn.AIZ);
-  updateN('avb',  nn.AVB);
-  updateN('ava',  nn.AVA);
-  updateN('smb',  (nn.SMB_D+nn.SMB_V)/2);
+  updateN('asel', nn.ASEL.V);
+updateN('aser', nn.ASER.V);
+updateN('aiy',  nn.AIY.V);
+updateN('aiz',  nn.AIZ.V);
+updateN('avb',  nn.AVB.V);
+updateN('ava',  nn.AVA.V);
+updateN('smb',  (nn.SMB_D.V + nn.SMB_V.V) * 0.5);
 
   const [behName, behSrc] = inferBehavior();
   document.getElementById('beh-name').textContent = behName;
@@ -914,13 +970,13 @@ function prodWorm(x,y) {
     particles.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:2+Math.random()*3,life:1,col});
   }
 
-  if(minI < N_SEG/2) {
-    nn.AVA = Math.min(1, nn.AVA + 0.55);
-    nn.AVB = Math.max(0, nn.AVB - 0.4);
-    nn.AIZ = Math.min(1, nn.AIZ + 0.4);
+    if(minI < N_SEG/2) {
+    nn.AVA.V = Math.min(1, nn.AVA.V + 0.55);
+    nn.AVB.V = Math.max(0, nn.AVB.V - 0.4);
+    nn.AIZ.V = Math.min(1, nn.AIZ.V + 0.4);
   } else {
-    nn.AVB = Math.min(1, nn.AVB + 0.45);
-    nn.AVA = Math.max(0, nn.AVA - 0.35);
+    nn.AVB.V = Math.min(1, nn.AVB.V + 0.45);
+    nn.AVA.V = Math.max(0, nn.AVA.V - 0.35);
   }
 }
 
@@ -964,7 +1020,6 @@ document.getElementById('btn-food').addEventListener('click',()=>{
 document.getElementById('btn-reset').addEventListener('click',()=>{
   foods=[];particles=[];
   initWorm();
-  nn.AVB=0.65;nn.AVA=0.25;nn.AIY=0.5;nn.AIZ=0.3;
 });
 document.getElementById('btn-noise').addEventListener('click',()=>{
   addNoise=!addNoise;
